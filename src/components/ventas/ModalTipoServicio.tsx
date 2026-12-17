@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Save, Search } from 'lucide-react';
 import { obtenerMesas, cambiarEstatusMesa } from '../../services/mesasService';
-import { buscarClientesPorReferencia, guardarClienteDomicilio } from '../../services/clientesService';
+import { buscarClientesPorReferencia, guardarClienteServicio } from '../../services/clientesService';
 import { verificarMesasOcupadas } from '../../services/ventasWebService';
 import type { Mesa, TipoServicio } from '../../types/mesa.types';
 import './ModalTipoServicio.css';
@@ -434,9 +434,43 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
         alert('Por favor seleccione la fecha y hora de entrega');
         return;
       }
-      const clienteNombre = llevarFormData.cliente.trim() || 'mostrador';
+      const telefono = (llevarFormData.telefonocontacto || '').trim();
       const referenciaFinal = (llevarFormData.referencia || '').trim() || 'mostrador';
-      onSave({ ...llevarFormData, cliente: clienteNombre, referencia: referenciaFinal });
+
+      // Sin teléfono: no se registra cliente y la venta sigue como "mostrador".
+      if (!telefono) {
+        const clienteNombre = llevarFormData.cliente.trim() || 'mostrador';
+        onSave({ ...llevarFormData, cliente: clienteNombre, idcliente: null, referencia: referenciaFinal });
+        return;
+      }
+
+      // Con teléfono: si existe se actualiza, si no se crea.
+      // Si falla, no se continúa con la venta y el modal permanece abierto.
+      const clienteNombre = llevarFormData.cliente.trim() || llevarReferencia.trim();
+      if (!clienteNombre) {
+        alert('Por favor ingrese el nombre del cliente');
+        return;
+      }
+      setGuardando(true);
+      try {
+        const { cliente } = await guardarClienteServicio({
+          nombre: clienteNombre,
+          telefono,
+          referencia: llevarReferencia.trim() || undefined
+        });
+        onSave({
+          ...llevarFormData,
+          cliente: cliente.nombre || clienteNombre,
+          idcliente: cliente.idCliente,
+          telefonocontacto: telefono,
+          referencia: (cliente.referencia || '').trim() || referenciaFinal
+        });
+      } catch (error) {
+        console.error('Error al guardar cliente de llevar:', error);
+        alert('No se pudo guardar el cliente. Verifique los datos e intente nuevamente.');
+      } finally {
+        setGuardando(false);
+      }
     } else if (tipoServicio === 'Domicilio') {
       if (!domicilioFormData.fechaprogramadaventa) {
         alert('Por favor seleccione la fecha y hora de entrega');
@@ -464,7 +498,7 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
       // Si falla, no se continúa con la venta y el modal permanece abierto.
       setGuardando(true);
       try {
-        const { cliente } = await guardarClienteDomicilio({
+        const { cliente } = await guardarClienteServicio({
           nombre: clienteNombre,
           telefono: domicilioFormData.telefonodeentrega.trim(),
           direccion: domicilioFormData.direcciondeentrega.trim(),
@@ -639,7 +673,7 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
                 </div>
                 {llevarClienteEncontrado === false && llevarReferencia.trim() !== '' && (
                   <span className="campo-info-msg">
-                    ℹ️ Cliente no registrado. Se usará el valor escrito como referencia.
+                    ℹ️ Cliente no registrado. Capture teléfono y nombre para registrarlo al guardar.
                   </span>
                 )}
               </div>
@@ -655,26 +689,26 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
               )}
 
               <div className="form-group">
-                <label htmlFor="cliente-llevar">Nombre del Cliente (auto)</label>
+                <label htmlFor="cliente-llevar">Nombre del Cliente</label>
                 <input
                   type="text"
                   id="cliente-llevar"
-                  className="form-control form-control-readonly"
+                  className="form-control"
                   value={llevarFormData.cliente}
-                  readOnly
-                  placeholder="Se completa al buscar por referencia"
+                  onChange={(e) => setLlevarFormData(prev => ({ ...prev, cliente: e.target.value }))}
+                  placeholder="Ingrese el nombre del cliente"
                 />
               </div>
 
               <div className="form-group">
-                <label htmlFor="telefono-llevar">Teléfono Cliente (auto)</label>
+                <label htmlFor="telefono-llevar">Teléfono Cliente</label>
                 <input
                   type="text"
                   id="telefono-llevar"
-                  className="form-control form-control-readonly"
+                  className="form-control"
                   value={llevarFormData.telefonocontacto || ''}
-                  readOnly
-                  placeholder="Se completa al buscar por referencia"
+                  onChange={(e) => setLlevarFormData(prev => ({ ...prev, telefonocontacto: e.target.value }))}
+                  placeholder="Opcional: si lo captura, el cliente se registra o actualiza"
                 />
               </div>
 

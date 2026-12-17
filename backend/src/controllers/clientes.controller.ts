@@ -442,13 +442,13 @@ export const buscarClientesPorReferencia = async (req: AuthRequest, res: Respons
   }
 };
 
-// Guardar cliente desde el servicio Domicilio (ModalTipoServicio en PageVentas).
+// Guardar cliente desde los servicios Domicilio y Llevar (ModalTipoServicio en PageVentas).
 // El cliente se identifica por teléfono exacto dentro del negocio comodín (idnegocio = 0):
-//  - si existe, se actualizan nombre, dirección y referencia;
+//  - si existe, se actualizan nombre y, si vienen informados, dirección y referencia;
 //  - si no existe, se crea con idnegocio = 0.
 const IDNEGOCIO_CLIENTES_COMODIN = 0;
 
-export const guardarClienteDomicilio = async (req: AuthRequest, res: Response): Promise<void> => {
+export const guardarClienteServicio = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const usuarioauditoria = req.user?.alias;
     if (!req.user || !usuarioauditoria) {
@@ -487,7 +487,7 @@ export const guardarClienteDomicilio = async (req: AuthRequest, res: Response): 
       await pool.query<ResultSetHeader>(
         `UPDATE tblposcrumenwebclientes SET
           nombre = ?,
-          direccion = ?,
+          direccion = COALESCE(?, direccion),
           referencia = COALESCE(?, referencia),
           fehamodificacionauditoria = NOW(),
           usuarioauditoria = ?
@@ -516,7 +516,7 @@ export const guardarClienteDomicilio = async (req: AuthRequest, res: Response): 
 
     res.status(accion === 'CREADO' ? 201 : 200).json({ accion, cliente });
   } catch (error) {
-    console.error('Error al guardar cliente de domicilio:', error);
+    console.error('Error al guardar cliente desde servicio:', error);
     res.status(500).json({
       message: 'Error al guardar cliente',
       error: error instanceof Error ? error.message : 'Error desconocido'

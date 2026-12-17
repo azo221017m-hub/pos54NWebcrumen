@@ -7,7 +7,7 @@ import {
   eliminarCliente,
   buscarClientesPorTelefono,
   buscarClientesPorReferencia,
-  guardarClienteDomicilio
+  guardarClienteServicio
 } from '../controllers/clientes.controller';
 import { authMiddleware, checkPrivilegio } from '../middlewares/auth';
 import { apiLimiter } from '../middlewares/rateLimit';
@@ -21,7 +21,7 @@ router.use(apiLimiter);
 // Rutas CRUD
 router.get('/buscar-por-telefono', buscarClientesPorTelefono);
 router.get('/buscar-por-referencia', buscarClientesPorReferencia);
-router.post('/guardar-domicilio', guardarClienteDomicilio);
+router.post('/guardar-cliente-servicio', guardarClienteServicio);
 router.get('/', obtenerClientes);
 router.get('/:idCliente', obtenerClientePorId);
 router.post('/', crearCliente);
