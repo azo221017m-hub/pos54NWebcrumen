@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Save, Search } from 'lucide-react';
 import { obtenerMesas, cambiarEstatusMesa } from '../../services/mesasService';
-import { buscarClientesPorReferencia } from '../../services/clientesService';
+import { buscarClientesPorReferencia, guardarClienteDomicilio } from '../../services/clientesService';
 import { verificarMesasOcupadas } from '../../services/ventasWebService';
 import type { Mesa, TipoServicio } from '../../types/mesa.types';
 import './ModalTipoServicio.css';
@@ -119,6 +119,7 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
   const mesaSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const referenciaInputRef = useRef<HTMLInputElement>(null);
+  const [guardando, setGuardando] = useState(false);
 
   const cargarMesas = async () => {
     try {
@@ -453,8 +454,34 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
         alert('Por favor ingrese el contacto de entrega');
         return;
       }
-      const clienteNombre = domicilioFormData.cliente.trim() || domicilioReferencia.trim() || 'mostrador';
-      onSave({ ...domicilioFormData, cliente: clienteNombre });
+      const clienteNombre = domicilioFormData.cliente.trim() || domicilioReferencia.trim();
+      if (!clienteNombre) {
+        alert('Por favor ingrese el nombre del cliente');
+        return;
+      }
+
+      // Guardar cliente: si el teléfono ya existe se actualiza, si no se crea.
+      // Si falla, no se continúa con la venta y el modal permanece abierto.
+      setGuardando(true);
+      try {
+        const { cliente } = await guardarClienteDomicilio({
+          nombre: clienteNombre,
+          telefono: domicilioFormData.telefonodeentrega.trim(),
+          direccion: domicilioFormData.direcciondeentrega.trim(),
+          referencia: domicilioReferencia.trim() || undefined
+        });
+        onSave({
+          ...domicilioFormData,
+          cliente: cliente.nombre || clienteNombre,
+          idcliente: cliente.idCliente,
+          referencia: (cliente.referencia || domicilioReferencia).trim()
+        });
+      } catch (error) {
+        console.error('Error al guardar cliente de domicilio:', error);
+        alert('No se pudo guardar el cliente. Verifique los datos e intente nuevamente.');
+      } finally {
+        setGuardando(false);
+      }
     }
   };
 
@@ -684,7 +711,7 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
                 </div>
                 {domicilioClienteEncontrado === false && domicilioReferencia.trim() !== '' && (
                   <span className="campo-info-msg">
-                    ℹ️ Cliente no registrado. Complete los datos manualmente.
+                    ℹ️ Cliente no registrado. Complete los datos; se registrará al guardar.
                   </span>
                 )}
                 {domicilioClienteEncontrado === true && domicilioClienteInfo && (
@@ -696,15 +723,14 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
               </div>
 
               <div className="form-group">
-                <label htmlFor="cliente-domicilio">Nombre del Cliente {domicilioClienteEncontrado !== true ? '*' : ''}</label>
+                <label htmlFor="cliente-domicilio">Nombre del Cliente *</label>
                 <input
                   type="text"
                   id="cliente-domicilio"
-                  className={`form-control${domicilioClienteEncontrado === true ? ' form-control-readonly' : ''}`}
+                  className="form-control"
                   value={domicilioFormData.cliente}
-                  readOnly={domicilioClienteEncontrado === true}
-                  onChange={(e) => domicilioClienteEncontrado !== true && setDomicilioFormData(prev => ({ ...prev, cliente: e.target.value }))}
-                  placeholder={domicilioClienteEncontrado === true ? 'Se completa al buscar por referencia' : 'Ingrese el nombre del cliente'}
+                  onChange={(e) => setDomicilioFormData(prev => ({ ...prev, cliente: e.target.value }))}
+                  placeholder="Ingrese el nombre del cliente"
                 />
               </div>
 
@@ -713,11 +739,10 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
                 <input
                   type="text"
                   id="telefono-domicilio"
-                  className={`form-control${domicilioClienteEncontrado === true ? ' form-control-readonly' : ''}`}
+                  className="form-control"
                   value={domicilioFormData.telefonodeentrega}
-                  readOnly={domicilioClienteEncontrado === true}
-                  onChange={(e) => domicilioClienteEncontrado !== true && setDomicilioFormData(prev => ({ ...prev, telefonodeentrega: e.target.value }))}
-                  placeholder={domicilioClienteEncontrado === true ? 'Se completa al buscar por referencia' : 'Ingrese el teléfono'}
+                  onChange={(e) => setDomicilioFormData(prev => ({ ...prev, telefonodeentrega: e.target.value }))}
+                  placeholder="Ingrese el teléfono"
                 />
               </div>
 
@@ -739,11 +764,10 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
                 <input
                   type="text"
                   id="direccion-domicilio"
-                  className={`form-control${domicilioClienteEncontrado === true ? ' form-control-readonly' : ''}`}
+                  className="form-control"
                   value={domicilioFormData.direcciondeentrega}
-                  readOnly={domicilioClienteEncontrado === true}
-                  onChange={(e) => domicilioClienteEncontrado !== true && setDomicilioFormData(prev => ({ ...prev, direcciondeentrega: e.target.value }))}
-                  placeholder={domicilioClienteEncontrado === true ? 'Se completa al encontrar cliente por referencia' : 'Ingrese la dirección de entrega'}
+                  onChange={(e) => setDomicilioFormData(prev => ({ ...prev, direcciondeentrega: e.target.value }))}
+                  placeholder="Ingrese la dirección de entrega"
                 />
               </div>
 
@@ -779,9 +803,9 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
             <X size={18} />
             Cancelar
           </button>
-          <button className="btn-guardar-servicio" onClick={handleSave}>
+          <button className="btn-guardar-servicio" onClick={handleSave} disabled={guardando}>
             <Save size={18} />
-            Guardar
+            {guardando ? 'Guardando...' : 'Guardar'}
           </button>
         </div>
       </div>

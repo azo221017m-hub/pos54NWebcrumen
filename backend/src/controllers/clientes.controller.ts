@@ -442,6 +442,88 @@ export const buscarClientesPorReferencia = async (req: AuthRequest, res: Respons
   }
 };
 
+// Guardar cliente desde el servicio Domicilio (ModalTipoServicio en PageVentas).
+// El cliente se identifica por teléfono exacto dentro del negocio comodín (idnegocio = 0):
+//  - si existe, se actualizan nombre, dirección y referencia;
+//  - si no existe, se crea con idnegocio = 0.
+const IDNEGOCIO_CLIENTES_COMODIN = 0;
+
+export const guardarClienteDomicilio = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const usuarioauditoria = req.user?.alias;
+    if (!req.user || !usuarioauditoria) {
+      res.status(401).json({ message: 'Usuario no autenticado' });
+      return;
+    }
+
+    const limpiar = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+    const nombre = limpiar(req.body?.nombre);
+    const telefono = limpiar(req.body?.telefono);
+    const direccion = limpiar(req.body?.direccion);
+    const referencia = limpiar(req.body?.referencia);
+
+    if (!telefono) {
+      res.status(400).json({ message: 'El teléfono es requerido' });
+      return;
+    }
+    if (!nombre) {
+      res.status(400).json({ message: 'El nombre del cliente es requerido' });
+      return;
+    }
+
+    const [existentes] = await pool.query<RowDataPacket[]>(
+      `SELECT idCliente FROM tblposcrumenwebclientes
+       WHERE TRIM(telefono) = ? AND idnegocio = ?
+       ORDER BY idCliente ASC
+       LIMIT 1`,
+      [telefono, IDNEGOCIO_CLIENTES_COMODIN]
+    );
+
+    let idCliente: number;
+    let accion: 'CREADO' | 'ACTUALIZADO';
+
+    if (existentes.length > 0) {
+      idCliente = Number(existentes[0].idCliente);
+      await pool.query<ResultSetHeader>(
+        `UPDATE tblposcrumenwebclientes SET
+          nombre = ?,
+          direccion = ?,
+          referencia = COALESCE(?, referencia),
+          fehamodificacionauditoria = NOW(),
+          usuarioauditoria = ?
+        WHERE idCliente = ? AND idnegocio = ?`,
+        [nombre, direccion || null, referencia || null, usuarioauditoria, idCliente, IDNEGOCIO_CLIENTES_COMODIN]
+      );
+      accion = 'ACTUALIZADO';
+    } else {
+      const [result] = await pool.query<ResultSetHeader>(
+        `INSERT INTO tblposcrumenwebclientes (
+          nombre, referencia, categoriacliente, puntosfidelidad, estatus_seguimiento,
+          medio_contacto, telefono, direccion, estatus,
+          fecharegistroauditoria, usuarioauditoria, fehamodificacionauditoria, idnegocio
+        ) VALUES (?, ?, 'NUEVO', 0, 'NINGUNO', 'WHATSAPP', ?, ?, 1, NOW(), ?, NOW(), ?)`,
+        [nombre, referencia || null, telefono, direccion || null, usuarioauditoria, IDNEGOCIO_CLIENTES_COMODIN]
+      );
+      idCliente = result.insertId;
+      accion = 'CREADO';
+    }
+
+    const cliente = await obtenerClienteCompleto(idCliente);
+    if (!cliente) {
+      res.status(500).json({ message: 'Cliente guardado pero no se pudo recuperar' });
+      return;
+    }
+
+    res.status(accion === 'CREADO' ? 201 : 200).json({ accion, cliente });
+  } catch (error) {
+    console.error('Error al guardar cliente de domicilio:', error);
+    res.status(500).json({
+      message: 'Error al guardar cliente',
+      error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
 // Eliminar cliente
 export const eliminarCliente = async (req: AuthRequest, res: Response): Promise<void> => {
   try {

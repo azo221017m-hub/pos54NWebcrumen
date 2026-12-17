@@ -86,3 +86,25 @@ export const eliminarCliente = async (idCliente: number): Promise<number> => {
   registrarLog('Configuración Sistema', 'Clientes', 'DELETE', { tabla_afectada: 'tblposcrumenwebclientes', idregistro: idCliente });
   return idCliente;
 };
+
+// Guardar cliente desde el servicio Domicilio: si el teléfono ya existe (idnegocio = 0) se actualiza, si no se crea.
+export interface GuardarClienteDomicilioData {
+  nombre: string;
+  telefono: string;
+  direccion: string;
+  referencia?: string;
+}
+
+export interface GuardarClienteDomicilioResult {
+  accion: 'CREADO' | 'ACTUALIZADO';
+  cliente: Cliente;
+}
+
+export const guardarClienteDomicilio = async (data: GuardarClienteDomicilioData): Promise<GuardarClienteDomicilioResult> => {
+  const response = await apiClient.post<GuardarClienteDomicilioResult>(`${API_BASE}/guardar-domicilio`, data);
+  registrarLog('Ventas', 'Clientes', response.data.accion === 'CREADO' ? 'CREATE' : 'UPDATE', {
+    tabla_afectada: 'tblposcrumenwebclientes',
+    idregistro: response.data.cliente.idCliente
+  });
+  return response.data;
+};
