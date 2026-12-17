@@ -11,6 +11,8 @@ export interface MesaFormData {
   nombremesa: string;
   telefonocontacto?: string;
   referencia?: string;
+  cliente?: string;
+  idcliente?: number | null;
 }
 
 export interface LlevarFormData {
@@ -372,7 +374,7 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
 
   const handleMesaReferenciaChange = (value: string) => {
     setMesaReferencia(value);
-    setMesaFormData(prev => ({ ...prev, telefonocontacto: '', referencia: value }));
+    setMesaFormData(prev => ({ ...prev, telefonocontacto: '', cliente: '', idcliente: null, referencia: value }));
     setMesaClienteInfo(null);
 
     if (mesaSearchTimer.current) clearTimeout(mesaSearchTimer.current);
@@ -397,7 +399,13 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
             direccion: c.direccion ?? null,
             telefono: c.telefono ?? null
           });
-          setMesaFormData(prev => ({ ...prev, telefonocontacto: c.telefono ?? '', referencia: c.referencia || value }));
+          setMesaFormData(prev => ({
+            ...prev,
+            telefonocontacto: c.telefono ?? '',
+            cliente: c.nombre || '',
+            idcliente: c.idCliente,
+            referencia: c.referencia || value
+          }));
         } else {
           setMesaClienteInfo(null);
         }
@@ -415,16 +423,52 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
         alert('Por favor seleccione una mesa');
         return;
       }
-      try {
-        const usuarioData = localStorage.getItem('usuario');
-        if (!usuarioData) {
-          alert('Error: Usuario no autenticado');
+      const usuarioData = localStorage.getItem('usuario');
+      if (!usuarioData) {
+        alert('Error: Usuario no autenticado');
+        return;
+      }
+      const telefono = (mesaFormData.telefonocontacto || '').trim();
+      const referenciaFinal = (mesaFormData.referencia || '').trim() || 'mostrador';
+      let clienteNombre = (mesaFormData.cliente || '').trim();
+      let idcliente: number | null = null;
+
+      // Con teléfono: se crea o actualiza el cliente ANTES de ocupar la mesa.
+      // Si falla, no se continúa con la venta y el modal permanece abierto.
+      if (telefono) {
+        clienteNombre = clienteNombre || mesaReferencia.trim();
+        if (!clienteNombre) {
+          alert('Por favor ingrese el nombre del cliente');
           return;
         }
+        setGuardando(true);
+        try {
+          const { cliente } = await guardarClienteServicio({
+            nombre: clienteNombre,
+            telefono,
+            referencia: mesaReferencia.trim() || undefined
+          });
+          clienteNombre = cliente.nombre || clienteNombre;
+          idcliente = cliente.idCliente;
+        } catch (error) {
+          console.error('Error al guardar cliente de mesa:', error);
+          alert('No se pudo guardar el cliente. Verifique los datos e intente nuevamente.');
+          setGuardando(false);
+          return;
+        }
+        setGuardando(false);
+      }
+
+      try {
         const usuario = JSON.parse(usuarioData);
         await cambiarEstatusMesa(mesaFormData.idmesa, 'OCUPADA', usuario.alias || usuario.nombre);
-        const referenciaFinal = (mesaFormData.referencia || '').trim() || 'mostrador';
-        onSave({ ...mesaFormData, referencia: referenciaFinal });
+        onSave({
+          ...mesaFormData,
+          cliente: clienteNombre,
+          idcliente,
+          telefonocontacto: telefono,
+          referencia: referenciaFinal
+        });
       } catch (error) {
         console.error('Error al actualizar estatus de mesa:', error);
         alert('Error al configurar la mesa. Por favor intente nuevamente.');
@@ -607,10 +651,10 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
                 <input
                   type="text"
                   id="nombrecliente-mesa"
-                  className="form-control form-control-readonly"
-                  value={mesaClienteInfo?.nombre || ''}
-                  readOnly
-                  placeholder="Se completa al buscar por referencia"
+                  className="form-control"
+                  value={mesaFormData.cliente || ''}
+                  onChange={(e) => setMesaFormData(prev => ({ ...prev, cliente: e.target.value }))}
+                  placeholder="Ingrese el nombre del cliente"
                 />
               </div>
 
@@ -619,10 +663,10 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
                 <input
                   type="text"
                   id="telefono-mesa"
-                  className="form-control form-control-readonly"
+                  className="form-control"
                   value={mesaFormData.telefonocontacto || ''}
-                  readOnly
-                  placeholder="Se completa al buscar por referencia"
+                  onChange={(e) => setMesaFormData(prev => ({ ...prev, telefonocontacto: e.target.value }))}
+                  placeholder="Opcional: si lo captura, el cliente se registra o actualiza"
                 />
               </div>
 
