@@ -496,7 +496,7 @@
 /* Grid de Productos */
 .productos-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));  /* 120px */
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));  /* 240px: doble de ancho para mostrar el nombre completo */
   gap: 0.5rem;
   overflow-y: auto;
   padding: 0.375rem;
@@ -522,7 +522,7 @@
 
 .producto-imagen {
   width: 100%;
-  aspect-ratio: 1;
+  height: 6.5rem; /* misma altura que antes; la imagen se recorta al ancho nuevo */
   border-radius: 0.375rem; /* 6px */
   overflow: hidden;
   background: #f8f9fa;
@@ -555,13 +555,23 @@
 }
 
 .producto-nombre {
-  font-size: 0.75rem;
+  font-size: 0.9rem; /* ~2pt más que antes (0.75rem) */
+  line-height: 1.25;
   color: #3498db;
   margin: 0;
   font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  /* Hasta 3 líneas para mostrar el nombre completo */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.producto-info {
+  flex: 1;
 }
 
 .producto-categoria {
@@ -643,6 +653,34 @@
 
 .btn-plus:hover {
   background: #138d75;
+}
+
+.producto-acciones {
+  margin-top: auto;
+}
+
+/* Botón agregar de la tarjeta: "+" en la esquina superior izquierda y precio centrado */
+.btn-agregar-precio {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 2.5rem;
+  padding: 0.375rem 1.75rem; /* deja espacio lateral para que el "+" no se encime con el precio */
+}
+
+.btn-agregar-precio-icono {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.3rem;
+}
+
+.btn-agregar-precio-texto {
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.producto-acciones .btn-mod {
+  flex: 0 0 3rem;
 }
 
 .btn-mod {
@@ -996,7 +1034,7 @@
   }
   
   .productos-grid {
-    grid-template-columns: repeat(auto-fill, minmax(12.127rem, 1fr)); /* 130px */
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   }
 }
 
@@ -1011,7 +1049,7 @@
   }
   
   .productos-grid {
-    grid-template-columns: repeat(auto-fill, minmax(13.060rem, 1fr)); /* 140px */
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
     max-height: 25rem; /* 400px */
   }
 }
