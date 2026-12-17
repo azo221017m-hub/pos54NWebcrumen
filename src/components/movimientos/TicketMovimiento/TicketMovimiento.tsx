@@ -120,11 +120,13 @@ const TicketMovimiento: React.FC<TicketMovimientoProps> = ({
     ventana.focus();
     ventana.print();
     ventana.close();
+    onClose();
   };
 
   const handleWhatsApp = () => {
     const encoded = encodeURIComponent(textoTicket);
     window.open(`https://wa.me/?text=${encoded}`, '_blank');
+    onClose();
   };
 
   return (

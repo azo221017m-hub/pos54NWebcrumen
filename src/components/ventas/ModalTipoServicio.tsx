@@ -11,8 +11,6 @@ export interface MesaFormData {
   nombremesa: string;
   telefonocontacto?: string;
   referencia?: string;
-  cliente?: string;
-  idcliente?: number | null;
 }
 
 export interface LlevarFormData {
@@ -114,11 +112,6 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
   const [llevarReferencia, setLlevarReferencia] = useState('');
   const llevarSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Cliente lookup states – MESA
-  const [mesaClienteInfo, setMesaClienteInfo] = useState<ClienteInfo | null>(null);
-  const [mesaSearching, setMesaSearching] = useState(false);
-  const [mesaReferencia, setMesaReferencia] = useState('');
-  const mesaSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const referenciaInputRef = useRef<HTMLInputElement>(null);
   const [guardando, setGuardando] = useState(false);
@@ -178,12 +171,9 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
         if (initialData && 'idmesa' in initialData) {
           setMesaFormData(initialData as MesaFormData);
           setPreviousMesaId(initialData.idmesa);
-          setMesaReferencia((initialData.referencia || '').trim());
         } else {
           setMesaFormData(INITIAL_MESA_DATA);
-          setMesaReferencia('');
         }
-        setMesaClienteInfo(null);
       } else if (tipoServicio === 'Llevar') {
         if (initialData && 'fechaprogramadaventa' in initialData && !('direcciondeentrega' in initialData)) {
           setLlevarFormData(initialData as LlevarFormData);
@@ -372,51 +362,6 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
     }
   };
 
-  const handleMesaReferenciaChange = (value: string) => {
-    setMesaReferencia(value);
-    setMesaFormData(prev => ({ ...prev, telefonocontacto: '', cliente: '', idcliente: null, referencia: value }));
-    setMesaClienteInfo(null);
-
-    if (mesaSearchTimer.current) clearTimeout(mesaSearchTimer.current);
-
-    if (!value.trim()) {
-      setMesaSearching(false);
-      return;
-    }
-
-    setMesaSearching(true);
-    mesaSearchTimer.current = setTimeout(async () => {
-      try {
-        const resultados = await buscarClientesPorReferencia(value.trim());
-        if (resultados.length > 0) {
-          const c = resultados[0];
-          setMesaClienteInfo({
-            idCliente: c.idCliente,
-            nombre: c.nombre,
-            referencia: c.referencia ?? null,
-            cumple: c.cumple ?? null,
-            puntosfidelidad: c.puntosfidelidad ?? 0,
-            direccion: c.direccion ?? null,
-            telefono: c.telefono ?? null
-          });
-          setMesaFormData(prev => ({
-            ...prev,
-            telefonocontacto: c.telefono ?? '',
-            cliente: c.nombre || '',
-            idcliente: c.idCliente,
-            referencia: c.referencia || value
-          }));
-        } else {
-          setMesaClienteInfo(null);
-        }
-      } catch {
-        setMesaClienteInfo(null);
-      } finally {
-        setMesaSearching(false);
-      }
-    }, 500);
-  };
-
   const handleSave = async () => {
     if (tipoServicio === 'Mesa') {
       if (!mesaFormData.idmesa) {
@@ -428,47 +373,11 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
         alert('Error: Usuario no autenticado');
         return;
       }
-      const telefono = (mesaFormData.telefonocontacto || '').trim();
-      const referenciaFinal = (mesaFormData.referencia || '').trim() || 'mostrador';
-      let clienteNombre = (mesaFormData.cliente || '').trim();
-      let idcliente: number | null = null;
-
-      // Con teléfono: se crea o actualiza el cliente ANTES de ocupar la mesa.
-      // Si falla, no se continúa con la venta y el modal permanece abierto.
-      if (telefono) {
-        clienteNombre = clienteNombre || mesaReferencia.trim();
-        if (!clienteNombre) {
-          alert('Por favor ingrese el nombre del cliente');
-          return;
-        }
-        setGuardando(true);
-        try {
-          const { cliente } = await guardarClienteServicio({
-            nombre: clienteNombre,
-            telefono,
-            referencia: mesaReferencia.trim() || undefined
-          });
-          clienteNombre = cliente.nombre || clienteNombre;
-          idcliente = cliente.idCliente;
-        } catch (error) {
-          console.error('Error al guardar cliente de mesa:', error);
-          alert('No se pudo guardar el cliente. Verifique los datos e intente nuevamente.');
-          setGuardando(false);
-          return;
-        }
-        setGuardando(false);
-      }
-
       try {
         const usuario = JSON.parse(usuarioData);
         await cambiarEstatusMesa(mesaFormData.idmesa, 'OCUPADA', usuario.alias || usuario.nombre);
-        onSave({
-          ...mesaFormData,
-          cliente: clienteNombre,
-          idcliente,
-          telefonocontacto: telefono,
-          referencia: referenciaFinal
-        });
+        // Mesa no lleva datos de cliente: la venta se identifica por la mesa ("Mesa: <nombre>").
+        onSave({ ...mesaFormData, telefonocontacto: '', referencia: 'mostrador' });
       } catch (error) {
         console.error('Error al actualizar estatus de mesa:', error);
         alert('Error al configurar la mesa. Por favor intente nuevamente.');
@@ -582,10 +491,8 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
     setDomicilioClienteEncontrado(null);
     setLlevarClienteInfo(null);
     setLlevarClienteEncontrado(null);
-    setMesaClienteInfo(null);
     setDomicilioReferencia('');
     setLlevarReferencia('');
-    setMesaReferencia('');
     setPreviousMesaId(null);
     onClose();
   };
@@ -607,22 +514,6 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
           {tipoServicio === 'Mesa' && (
             <>
               <div className="form-group">
-                <label htmlFor="referencia-mesa">Referencia Cliente</label>
-                <div className="input-search-wrapper">
-                  <input
-                    ref={referenciaInputRef}
-                    type="text"
-                    id="referencia-mesa"
-                    className="form-control"
-                    value={mesaReferencia}
-                    onChange={(e) => handleMesaReferenciaChange(e.target.value)}
-                    placeholder="Buscar cliente por referencia"
-                  />
-                  {mesaSearching && <Search size={16} className="search-spinner-icon" />}
-                </div>
-              </div>
-
-              <div className="form-group">
                 <label htmlFor="mesa">Seleccionar Mesa *</label>
                 <select
                   id="mesa"
@@ -633,7 +524,7 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
                     setMesaFormData(prev => ({
                       ...prev,
                       idmesa: Number(e.target.value),
-                      nombremesa: selectedMesa?.nombremesa || ''
+                      nombremesa: selectedMesa?.nombremesa || (selectedMesa ? String(selectedMesa.numeromesa) : '')
                     }));
                   }}
                 >
@@ -645,40 +536,6 @@ const ModalTipoServicio: React.FC<ModalTipoServicioProps> = ({
                   ))}
                 </select>
               </div>
-
-              <div className="form-group">
-                <label htmlFor="nombrecliente-mesa">Nombre Cliente</label>
-                <input
-                  type="text"
-                  id="nombrecliente-mesa"
-                  className="form-control"
-                  value={mesaFormData.cliente || ''}
-                  onChange={(e) => setMesaFormData(prev => ({ ...prev, cliente: e.target.value }))}
-                  placeholder="Ingrese el nombre del cliente"
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="telefono-mesa">Teléfono Cliente</label>
-                <input
-                  type="text"
-                  id="telefono-mesa"
-                  className="form-control"
-                  value={mesaFormData.telefonocontacto || ''}
-                  onChange={(e) => setMesaFormData(prev => ({ ...prev, telefonocontacto: e.target.value }))}
-                  placeholder="Opcional: si lo captura, el cliente se registra o actualiza"
-                />
-              </div>
-
-              {mesaClienteInfo && (
-                <div className="cliente-lookup-info">
-                  <span className="cliente-lookup-nombre">{mesaClienteInfo.nombre}</span>
-                  <span className="cliente-lookup-puntos">⭐ {mesaClienteInfo.puntosfidelidad} pts</span>
-                  {mesaClienteInfo.telefono && (
-                    <span className="cliente-lookup-telefono">📞 {mesaClienteInfo.telefono}</span>
-                  )}
-                </div>
-              )}
             </>
           )}
 

@@ -29,6 +29,8 @@ interface ModuloPagosProps {
   folioventa?: string;
   formadepago?: string;
   tipodeventa?: TipoDeVenta;
+  /** Nombre o número de la mesa (solo MESA), se muestra en el encabezado del ticket */
+  nombremesa?: string;
   detallesVenta?: DetalleVentaSimple[];
 }
 
@@ -42,7 +44,7 @@ const naturalSort = (a: string, b: string): number => {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 };
 
-const ModuloPagos: React.FC<ModuloPagosProps> = ({ onClose, onPaymentSuccess, totalCuenta, ventaId, folioventa, formadepago, tipodeventa, detallesVenta }) => {
+const ModuloPagos: React.FC<ModuloPagosProps> = ({ onClose, onPaymentSuccess, totalCuenta, ventaId, folioventa, formadepago, tipodeventa, nombremesa, detallesVenta }) => {
   const [metodoPagoSeleccionado, setMetodoPagoSeleccionado] = useState<'efectivo' | 'transferencia' | 'mixto'>('efectivo');
   const [montoEfectivo, setMontoEfectivo] = useState<string>('');
   const [numeroReferencia, setNumeroReferencia] = useState<string>('');
@@ -322,6 +324,8 @@ const ModuloPagos: React.FC<ModuloPagosProps> = ({ onClose, onPaymentSuccess, to
       rfc: negocioData?.rfcnegocio || undefined,
       direccionfiscal: negocioData?.direccionfiscalnegocio || undefined,
       encabezado: parametrosData?.encabezado || undefined,
+      tipodeventa: tipodeventa,
+      nombremesa: tipodeventa === 'MESA' ? nombremesa : undefined,
       folioventa: folioventa,
       fechadeventa: fechaStr,
       items,
@@ -337,7 +341,7 @@ const ModuloPagos: React.FC<ModuloPagosProps> = ({ onClose, onPaymentSuccess, to
       telefonopedidos: parametrosData?.telefonoPedidos || undefined,
       pie: parametrosData?.pie || undefined,
     };
-  }, [detallesVenta, descuentoSeleccionado, nuevoTotal, totalCuenta, negocioData, parametrosData, folioventa, montoDescuento]);
+  }, [detallesVenta, descuentoSeleccionado, nuevoTotal, totalCuenta, negocioData, parametrosData, folioventa, montoDescuento, tipodeventa, nombremesa]);
 
   const handleCobrar = async () => {
     if (!ventaId) {
@@ -565,7 +569,11 @@ const ModuloPagos: React.FC<ModuloPagosProps> = ({ onClose, onPaymentSuccess, to
               {parametrosData?.impresionRecibo === 1 && (
                 <button
                   className="btn-pago-completado btn-imprimir"
-                  onClick={() => imprimirRecibo(datosReciboGuardados)}
+                  onClick={() => {
+                    imprimirRecibo(datosReciboGuardados);
+                    // Cierra automáticamente como "Listo" (sin clic extra)
+                    if (onPaymentSuccess) onPaymentSuccess(); else onClose();
+                  }}
                 >
                   🖨 Imprimir
                 </button>
@@ -573,7 +581,11 @@ const ModuloPagos: React.FC<ModuloPagosProps> = ({ onClose, onPaymentSuccess, to
               {parametrosData?.envioWhats === 1 && (
                 <button
                   className="btn-pago-completado btn-whatsapp"
-                  onClick={() => enviarReciboWhatsApp(datosReciboGuardados)}
+                  onClick={() => {
+                    enviarReciboWhatsApp(datosReciboGuardados);
+                    // Cierra automáticamente como "Listo" (sin clic extra)
+                    if (onPaymentSuccess) onPaymentSuccess(); else onClose();
+                  }}
                 >
                   📲 Enviar WhatsApp
                 </button>

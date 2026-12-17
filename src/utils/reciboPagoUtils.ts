@@ -33,6 +33,8 @@ export interface DatosRecibo {
   direccionfiscal?: string;
   encabezado?: string;
   // Ticket info
+  tipodeventa?: string;   // MESA | LLEVAR | DOMICILIO | ...
+  nombremesa?: string;    // Solo para MESA: nombre o número de la mesa
   folioventa?: string;
   fechadeventa?: string;
   // Detalle
@@ -67,6 +69,8 @@ export function generarHtmlRecibo(datos: DatosRecibo, anchoPapel?: string): stri
     rfc,
     direccionfiscal,
     encabezado,
+    tipodeventa,
+    nombremesa,
     folioventa,
     fechadeventa,
     items,
@@ -112,6 +116,15 @@ export function generarHtmlRecibo(datos: DatosRecibo, anchoPapel?: string): stri
 
   const encabezadoHtml = encabezado
     ? `<div class="encabezado">${escapeHtml(encabezado)}</div>`
+    : '';
+
+  const tipoVentaTexto = tipodeventa
+    ? (tipodeventa.toUpperCase() === 'MESA' && nombremesa && nombremesa.trim()
+        ? `MESA: ${nombremesa.trim()}`
+        : tipodeventa.toUpperCase())
+    : '';
+  const tipoVentaHtml = tipoVentaTexto
+    ? `<div class="tipo-venta">${escapeHtml(tipoVentaTexto)}</div>`
     : '';
 
   const foliodateHtml =
@@ -182,7 +195,14 @@ export function generarHtmlRecibo(datos: DatosRecibo, anchoPapel?: string): stri
       color: #000;
       background: #fff;
     }
+    /* Todo el ticket de cobro en negrita */
+    body, body * { font-weight: bold; }
     .center { text-align: center; }
+    .tipo-venta {
+      font-size: ${fsMd}px;
+      text-align: center;
+      margin-top: 4px;
+    }
     .negocio {
       font-size: ${fsLg}px;
       font-weight: bold;
@@ -279,6 +299,7 @@ export function generarHtmlRecibo(datos: DatosRecibo, anchoPapel?: string): stri
   ${rfc ? `<div class="rfc">${escapeHtml(rfc)}</div>` : ''}
   ${direccionfiscal ? `<div class="direccion">${escapeHtml(direccionfiscal)}</div>` : ''}
   ${encabezadoHtml}
+  ${tipoVentaHtml}
   ${foliodateHtml}
   <hr class="divider" />
   ${itemsHtml}

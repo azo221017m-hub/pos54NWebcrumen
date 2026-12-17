@@ -24,6 +24,9 @@ import type { Moderador } from '../../types/moderador.types';
 import type { VentaWebCreate, EstadoDeVenta, TipoDeVenta, EstadoDetalle, EstatusDePago, OrigenVenta } from '../../types/ventasWeb.types';
 import './PageVentasMobile.css';
 
+// Botón ESPERAR oculto y deshabilitado
+const MOSTRAR_BOTON_ESPERAR = false;
+
 // ── Helpers ──────────────────────────────────────────────
 const parseModeradorDisplay = (moderadores: string | null | undefined): string => {
   if (!moderadores || moderadores === 'CON TODO') return 'CON TODO';
@@ -847,6 +850,8 @@ const PageVentasMobile: React.FC = () => {
   };
 
   const handleEsperar = async () => {
+    // Botón ESPERAR deshabilitado: no se crean ventas en espera desde esta pantalla.
+    if (!MOSTRAR_BOTON_ESPERAR) return;
     const ok = await crearVenta('ESPERAR', 'ESPERAR', 'ESPERAR', 'Esperar');
     if (ok) handlePostVenta();
   };
@@ -1347,13 +1352,15 @@ const PageVentasMobile: React.FC = () => {
               <button className="pvm-btn pvm-btn-secondary pvm-btn-sm" onClick={() => setCurrentStep(1)}>
                 ＋ Más
               </button>
-              <button
-                className="pvm-btn pvm-btn-warning"
-                disabled={comanda.length === 0 || isProcessing}
-                onClick={handleEsperar}
-              >
-                Esperar
-              </button>
+              {MOSTRAR_BOTON_ESPERAR && (
+                <button
+                  className="pvm-btn pvm-btn-warning"
+                  disabled={comanda.length === 0 || isProcessing}
+                  onClick={handleEsperar}
+                >
+                  Esperar
+                </button>
+              )}
               <button
                 className="pvm-btn pvm-btn-success"
                 disabled={comanda.length === 0 || isProcessing}

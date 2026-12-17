@@ -30,6 +30,9 @@ import type { Moderador } from '../../types/moderador.types';
 import type { CatModerador } from '../../types/catModerador.types';
 import './PageVentas.css';
 
+// Botón ESPERAR oculto y deshabilitado (las ventas en espera existentes aún pueden usar ELIMINAR ESPERA)
+const MOSTRAR_BOTON_ESPERAR = false;
+
 interface ItemComanda {
   producto: ProductoWeb;
   cantidad: number;
@@ -1426,6 +1429,8 @@ const PageVentas: React.FC = () => {
   };
 
   const handleEsperar = async () => {
+    // Botón ESPERAR deshabilitado: no se crean ventas en espera desde esta pantalla.
+    if (!MOSTRAR_BOTON_ESPERAR) return;
     await crearVenta('ESPERAR', 'ESPERAR', 'ESPERAR', 'Esperar');
     // Navigate to dashboard after creating ESPERAR venta
     handlePostVenta();
@@ -2162,7 +2167,7 @@ const PageVentas: React.FC = () => {
                 >
                   {isProcessingVenta ? 'Procesando...' : 'Producir'}
                 </button>
-                {currentOrigenVenta !== 'WEB' && (
+                {MOSTRAR_BOTON_ESPERAR && currentOrigenVenta !== 'WEB' && (
                   <button 
                     className="btn-esperar" 
                     onClick={handleEsperar} 
@@ -2501,6 +2506,7 @@ const PageVentas: React.FC = () => {
           folioventa={currentFolioVenta || undefined}
           formadepago={currentFormaDePago || undefined}
           tipodeventa={getTipoDeVentaFromTipoServicio(tipoServicio)}
+          nombremesa={tipoServicio === 'Mesa' ? mesaData?.nombremesa : undefined}
           detallesVenta={comanda.map(item => ({
             comensal: item.comensal,
             precio: Number(item.producto.precio) || 0,
